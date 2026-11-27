@@ -348,6 +348,8 @@ With `-WithFar` the script installs Far Manager and sets it up:
 - **Desktop shortcuts.** `Far4Pwsh` opens PowerShell and `Far4CMD` opens
   cmd; both run Far. After you quit Far (F10), the window stays open in the
   folder Far was in.
+  The script creates them once, at install: `-Update` does not bring back a
+  shortcut you deleted.
 
 The script saves the old values and `-Uninstall` puts them back. A plugin
 folder or a desktop shortcut that the script did not create is left alone.

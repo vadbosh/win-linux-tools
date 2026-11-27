@@ -1549,7 +1549,16 @@ function Install-FarDesktopLink {
     foreach ($name in $links.Keys) {
         $lnk = Join-Path $desk $name
         $ours = @($State.FarDesktopLinks) -contains $name
-        if ((Test-Path -LiteralPath $lnk) -and -not $ours) { Ok "desktop shortcut - yours is there, left alone: $lnk"; continue }
+        # Ярлык создаётся один раз, при установке (просьба пользователя
+        # 2026-11-27): -Update его не пересоздаёт и не переписывает, удалённый
+        # пользователем не возвращает. Новый раз - после -Uninstall (-WithFar):
+        # он вычёркивает ярлыки из State.FarDesktopLinks.
+        if ($ours) {
+            if (Test-Path -LiteralPath $lnk) { Ok "desktop shortcut - already there: $lnk" }
+            else { Ok "desktop shortcut - you removed it, not created again: $lnk" }
+            continue
+        }
+        if (Test-Path -LiteralPath $lnk) { Ok "desktop shortcut - yours is there, left alone: $lnk"; continue }
         $l = $links[$name]
         try {
             $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
@@ -1579,6 +1588,12 @@ function Remove-FarDesktopLink {
         if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
         if (Test-Path -LiteralPath $lnk) { Warn "could not remove $lnk"; continue }
         Ok "removed: $lnk"; $done += "desktop shortcut $name"
+    }
+    # Вычеркнуть удалённые: после -Uninstall -WithFar новая установка Far
+    # создаёт ярлыки заново (Install-FarDesktopLink не трогает записанные)
+    if ($State.PSObject.Properties['FarDesktopLinks']) {
+        $State.FarDesktopLinks = @($State.FarDesktopLinks | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $desk $_)) })
+        Save-State $State
     }
     return $done
 }
