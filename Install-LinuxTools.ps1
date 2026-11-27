@@ -35,6 +35,7 @@
         (with FarColorer scheme)
       which                           which                 GnuWin32 which
       dig host                        bind                  ISC BIND 9.16 (the last one for Windows)
+      doggo (DoH, DoT)                doggo                 github.com/mr-karan/doggo
       trip  (= mtr)                   trippy                github.com/fujiapple852/trippy
       whois                           whois (own manifest)  github.com/likexian/whois
       nmap ncat (= nc) (-WithNmap)    nmap                  nmap.org; needs the Npcap driver
@@ -213,8 +214,8 @@ Only these rules, without this script:  tools\Enable-TripFirewall.ps1
 Tools: ls cat head tail wc cut sort uniq tr tee du... (uutils-coreutils),
 find xargs, grep, awk, sed, less, jq, which, rg (ripgrep), ugrep (ug), fd,
 lsd, eza (exa), bat, dust, gdu, duf, btm (bottom), procs, gsudo, dig host,
-trip, xh, curl, wget, whois. Windows' own curl.exe stays; with -LinuxFirst
-the name curl opens the new one.
+doggo, trip, xh, curl, wget, whois. Windows' own curl.exe stays; with
+-LinuxFirst the name curl opens the new one.
 Add-ons: -WithNmap - nmap ncat; -WithFar - Far Manager with the NetBox and
 IntChecker2 plugins, the dark FarDark-2026 theme and its editor colors (the
 script also turns on VT rendering and the FarColorer TrueMod style).
@@ -293,13 +294,13 @@ $Checks = [ordered]@{
     ugrep = '--version'; bat = '--version'; eza = '--version'; dust = '--version'; gdu = '--version'; duf = '--version'
     btm = '--version'; procs = '--version'; xh = '--version'; sudo = '--version'
     curl = '--version'; wget = '--version'
-    jq = '--version'; which = '--version'; dig = '-v'; trip = '--version'; whois = '--version'
+    jq = '--version'; which = '--version'; dig = '-v'; doggo = '--version'; trip = '--version'; whois = '--version'
     nmap = '--version'; ncat = '--version'; mtr = '--version'; nc = '--version'
 }
 $ToolPkg = @{
     ls = 'uutils-coreutils'; cat = 'uutils-coreutils'; wc = 'uutils-coreutils'; sort = 'uutils-coreutils'
     find = 'uutils-findutils'; xargs = 'uutils-findutils'; grep = 'grep'; awk = 'gawk'; sed = 'sed'
-    less = 'less'; jq = 'jq'; which = 'which'; dig = 'bind'; trip = 'trippy'; whois = 'whois'
+    less = 'less'; jq = 'jq'; which = 'which'; dig = 'bind'; doggo = 'doggo'; trip = 'trippy'; whois = 'whois'
     rg = 'ripgrep'; fd = 'fd'; lsd = 'lsd'; ll = 'eza'; far = 'far'
     ugrep = 'ugrep'; bat = 'bat'; eza = 'eza'; dust = 'dust'; gdu = 'gdu'; duf = 'duf'
     btm = 'bottom'; procs = 'procs'; xh = 'xh'; sudo = 'gsudo'   # gsudo даёт ярлык Scoop с именем sudo
@@ -330,7 +331,7 @@ $NoColorShims = [ordered]@{ ls = 'uutils-coreutils'; dir = 'uutils-coreutils'; v
 # настройками). Командная строка Far: far [ключи] [путь_активной [путь_пассивной]]
 $AllPkgs = @('uutils-coreutils', 'uutils-findutils', 'grep', 'gawk', 'sed', 'less', 'jq', 'which', 'ripgrep', 'fd', 'lsd',
              'ugrep', 'bat', 'eza', 'dust', 'gdu', 'duf', 'bottom', 'procs', 'gsudo',
-             'far', 'bind', 'trippy', 'xh', 'curl', 'wget', 'whois', 'nmap', 'clink', 'fzf', 'oh-my-posh')
+             'far', 'bind', 'doggo', 'trippy', 'xh', 'curl', 'wget', 'whois', 'nmap', 'clink', 'fzf', 'oh-my-posh')
 
 # Far Manager: плагины с GitHub - последний релиз, файл x64, SHA-256 из поля
 # digest в GitHub API. ArcLite и FarColorer уже входят в сам Far.
@@ -2985,7 +2986,7 @@ function Install-AllPackages {
     else { Write-Host '  --   far not installed (add it with -WithFar)' }
 
     Say "${N3}Network tools"
-    foreach ($p in @('bind', 'trippy', 'xh', 'curl', 'wget')) { Install-ScoopPackage $p $null $State }
+    foreach ($p in @('bind', 'doggo', 'trippy', 'xh', 'curl', 'wget')) { Install-ScoopPackage $p $null $State }
     Install-TripFirewall $State
     if (-not (Test-Path -LiteralPath $WhoisJson)) {
         # Проверено 2026-10-29: архив совпал с опубликованным .sha256

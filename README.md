@@ -208,6 +208,7 @@ If running scripts is blocked, or you are in cmd, start each command with
 | `procs` | `ps` with readable columns and search |
 | `sudo` (gsudo) | Run one command as administrator in the same window |
 | `dig`, `host` | DNS queries |
+| `doggo` | DNS queries over DoH and DoT too, for a DNS server that takes no plain queries: `doggo google.com @https://base.dns.mullvad.net/dns-query` |
 | `trip`, `mtr` | traceroute and ping in one live screen |
 | `whois` | Who owns a domain or an IP address |
 | `xh` | HTTP requests with readable output, like HTTPie |
