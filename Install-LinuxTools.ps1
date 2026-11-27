@@ -1518,12 +1518,28 @@ function Install-FarExtras {
 # версию. Ярлык с тем же именем, но не наш (нет в State.FarDesktopLinks), не
 # трогается. "Far Manager.lnk" - имя до 2026-10-31 (State.FarDesktopLink).
 $FarLegacyLink = 'Far Manager.lnk'
+# Панели при старте (просьба пользователя 2026-11-27): левая (активная) - корень
+# системного диска, правая - первый другой локальный диск (D:, E:...), если он
+# есть. Ярлык стартует в корне системного диска, ярлык Scoop far сам даёт "."
+# первым путём, второй путь - пассивная панель. Диски - на момент создания
+# ярлыка. Rev в описании: -Update переписывает свой ярлык старой версии, если
+# он на месте (удалённый не возвращает).
+$FarLinkRev = 2
+function Get-FarSecondDrive {
+    $sys = "$env:SystemDrive\"
+    $d = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.RootDirectory.FullName -ne $sys } |
+           Sort-Object { $_.Name } | Select-Object -First 1)
+    if ($d.Count) { return $d[0].RootDirectory.FullName }
+    return ''
+}
 function Get-FarDesktopLinks {
     $f = '%TEMP%\far-lastdir.txt'
-    $cmdArgs = "/k set `"FAR_LASTDIR_FILE=$f`" & del `"$f`" 2>nul & `"$ShimDir\far.exe`" & set `"FAR_LASTDIR_FILE=`" & if exist `"$f`" for /f `"usebackq delims=`" %d in (`"$f`") do cd /d `"%d`""
+    $second = Get-FarSecondDrive
+    $farArg = if ($second) { " $second" } else { '' }
+    $cmdArgs = "/k set `"FAR_LASTDIR_FILE=$f`" & del `"$f`" 2>nul & `"$ShimDir\far.exe`"$farArg & set `"FAR_LASTDIR_FILE=`" & if exist `"$f`" for /f `"usebackq delims=`" %d in (`"$f`") do cd /d `"%d`""
     return [ordered]@{
-        'Far4Pwsh.lnk' = @{ Exe = 'System32\WindowsPowerShell\v1.0\powershell.exe'; Args = '-NoExit -Command far'; Desc = 'Far Manager in PowerShell (Install-LinuxTools)' }
-        'Far4CMD.lnk'  = @{ Exe = 'System32\cmd.exe'; Args = $cmdArgs; Desc = 'Far Manager in cmd (Install-LinuxTools)' }
+        'Far4Pwsh.lnk' = @{ Exe = 'System32\WindowsPowerShell\v1.0\powershell.exe'; Args = "-NoExit -Command far$farArg"; Desc = "Far Manager in PowerShell (Install-LinuxTools, rev $FarLinkRev)" }
+        'Far4CMD.lnk'  = @{ Exe = 'System32\cmd.exe'; Args = $cmdArgs; Desc = "Far Manager in cmd (Install-LinuxTools, rev $FarLinkRev)" }
     }
 }
 function Install-FarDesktopLink {
@@ -1552,25 +1568,27 @@ function Install-FarDesktopLink {
         # Ярлык создаётся один раз, при установке (просьба пользователя
         # 2026-11-27): -Update его не пересоздаёт и не переписывает, удалённый
         # пользователем не возвращает. Новый раз - после -Uninstall (-WithFar):
-        # он вычёркивает ярлыки из State.FarDesktopLinks.
-        if ($ours) {
-            if (Test-Path -LiteralPath $lnk) { Ok "desktop shortcut - already there: $lnk" }
-            else { Ok "desktop shortcut - you removed it, not created again: $lnk" }
-            continue
-        }
-        if (Test-Path -LiteralPath $lnk) { Ok "desktop shortcut - yours is there, left alone: $lnk"; continue }
+        # он вычёркивает ярлыки из State.FarDesktopLinks. Исключение - свой
+        # ярлык старой версии ($FarLinkRev не в описании): переписывается.
         $l = $links[$name]
+        $update = $false
+        if ($ours) {
+            if (-not (Test-Path -LiteralPath $lnk)) { Ok "desktop shortcut - you removed it, not created again: $lnk"; continue }
+            $desc = try { (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).Description } catch { '' }
+            if ($desc -eq $l.Desc) { Ok "desktop shortcut - already there: $lnk"; continue }
+            $update = $true
+        } elseif (Test-Path -LiteralPath $lnk) { Ok "desktop shortcut - yours is there, left alone: $lnk"; continue }
         try {
             $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
             $sc.TargetPath = Join-Path $env:SystemRoot $l.Exe
             $sc.Arguments = $l.Args
-            $sc.WorkingDirectory = $env:USERPROFILE
+            $sc.WorkingDirectory = "$env:SystemDrive\"
             $sc.IconLocation = "$far,0"
             $sc.Description = $l.Desc
             $sc.Save()
         } catch { Warn "desktop shortcut $name not created: $($_.Exception.Message)"; continue }
         if (-not $ours) { $State.FarDesktopLinks = @($State.FarDesktopLinks) + $name; Save-State $State }
-        Ok "desktop shortcut: $lnk"
+        if ($update) { Ok "desktop shortcut updated: $lnk" } else { Ok "desktop shortcut: $lnk" }
     }
 }
 function Remove-FarDesktopLink {

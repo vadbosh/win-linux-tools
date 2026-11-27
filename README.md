@@ -348,6 +348,8 @@ With `-WithFar` the script installs Far Manager and sets it up:
 - **Desktop shortcuts.** `Far4Pwsh` opens PowerShell and `Far4CMD` opens
   cmd; both run Far. After you quit Far (F10), the window stays open in the
   folder Far was in.
+  Far starts with `C:\` in the left panel and the next local disk (D:, E:…)
+  in the right one.
   The script creates them once, at install: `-Update` does not bring back a
   shortcut you deleted.
 
