@@ -158,7 +158,7 @@ already start with cmd stays as it is.
 | `-WithOhMyPosh` | Also installs oh-my-posh with a prompt theme that needs no special font: [`themes/install-linuxtools.omp.json`](themes/install-linuxtools.omp.json). Edit it and run `-Update` to apply. With `-WithClink` too, cmd gets the same prompt: [`themes/oh-my-posh.lua`](themes/oh-my-posh.lua) goes to `%LOCALAPPDATA%\clink`. Other oh-my-posh themes draw icons and need a Nerd Font: the script installs JetBrainsMono Nerd Font and sets it in Windows Terminal ([Nerd Font and Windows Terminal](#nerd-font-and-windows-terminal)). |
 | `-WithClink` | Also installs [clink](#cmd-and-clink) for cmd: grey hints from history, macros after `\|` and `&`. |
 | `-Update` | Updates Scoop and every tool the script installed, Far plugins included. Installs tools that were added to the script later. |
-| `-Uninstall` | Removes what the script added. Keeps git, Visual C++ and Npcap. |
+| `-Uninstall` | Removes what the script added. Keeps git, Visual C++, Npcap and the execution policy. |
 | `-Uninstall -WithFar`, `-WithNmap`, `-WithClink`, `-WithOhMyPosh` | Removes only that add-on. Everything else stays. |
 | `-Help`, `--help` | Shows the help. |
 
@@ -430,8 +430,7 @@ theme, and installs tools that were added to the script later.
 - the colors, the Far settings, plugins and desktop shortcuts;
 - the firewall rules for `mtr`;
 - the Nerd Font and the Scoop bucket `nerd-fonts`, if the script added it;
-- the Windows Terminal settings: the copy goes back;
-- the execution policy change.
+- the Windows Terminal settings: the copy goes back.
 
 `-Uninstall -WithFar` removes only Far: the package, its plugins, theme,
 settings, desktop shortcuts and the `far` folder hand-over. `-Uninstall
@@ -453,6 +452,9 @@ Full `-Uninstall` keeps:
 
 - **git**: your repositories may need it. Remove it with `scoop uninstall git`.
 - **Visual C++ and Npcap**: other programs may need them.
+- **The execution policy `RemoteSigned` for your user**, if the script set it:
+  without it no `.ps1` runs, not even this script. The summary shows the old
+  value and the command to set it back.
 
 ## Requirements
 

@@ -168,7 +168,8 @@ Options:
   -Update        Update Scoop and the tools that this script installed, and
                  install the tools that were added to this script later.
   -Uninstall     Remove everything that this script added, the firewall
-                 rules for mtr too. git stays: remove it with
+                 rules for mtr too. git and the execution policy RemoteSigned
+                 stay. Remove git with
                    scoop uninstall git
   -Uninstall -WithFar, -WithNmap, -WithClink, -WithOhMyPosh
                  Remove only that add-on (Far with its plugins, theme and
@@ -2997,6 +2998,16 @@ function Remove-Clink {
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { & $bat autorun uninstall 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap }
     }
+    # clink autorun uninstall запись не убрал (у пользователя 2026-11-30 она
+    # осталась, а папку clink потом удалил scoop uninstall - каждый cmd
+    # спотыкался о несуществующий clink.bat). Запись clink из пакета скрипта
+    # ($ScoopRoot\apps\clink\...) вырезается сама; чужой clink не трогается.
+    $cur = Get-CmdAutoRun
+    $m = [regex]::Match($cur, '"?' + [regex]::Escape((Join-Path $ScoopRoot 'apps\clink') + '\') + '[^"&]*"?\s+inject[^&]*', 'IgnoreCase')
+    if ($m.Success) {
+        $rest = Get-AutoRunWithout $cur $m.Value
+        if ($rest) { Set-ItemProperty -Path $CmdKey -Name AutoRun -Value $rest } else { Remove-ItemProperty -Path $CmdKey -Name AutoRun -ErrorAction SilentlyContinue }
+    }
     Repair-CmdAutoRun
     if ((Get-CmdAutoRun) -match 'clink') { Warn 'clink is still in cmd AutoRun'; Add-Step 80 'Remove clink from cmd: in cmd run  clink autorun uninstall' ; return @() }
     Ok 'removed: clink from cmd AutoRun'
@@ -3204,9 +3215,12 @@ if ($Uninstall) {
     if (@($st.Packages) -contains 'far' -and (Test-Path -LiteralPath (Join-Path $ScoopRoot 'persist\far'))) {
         $kept += "Far settings in $(Join-Path $ScoopRoot 'persist\far') (delete the folder to remove them)"
     }
+    # Политика RemoteSigned для пользователя остаётся (решение пользователя
+    # 2026-11-30): с прежней Undefined в Windows действует Restricted, и после
+    # -Uninstall не запускался ни один .ps1, даже сам этот скрипт. Как вернуть -
+    # в итоге.
     if ($st.ExecPolicyBefore) {
-        Set-ExecutionPolicy -ExecutionPolicy $st.ExecPolicyBefore -Scope CurrentUser -Force -ErrorAction SilentlyContinue
-        Ok "execution policy for this user restored: $($st.ExecPolicyBefore)"; $removed += 'execution policy change'
+        $kept += "execution policy RemoteSigned for this user (it was $($st.ExecPolicyBefore); to set it back: Set-ExecutionPolicy $($st.ExecPolicyBefore) -Scope CurrentUser)"
     }
     Remove-Item -LiteralPath $Home2 -Recurse -Force -ErrorAction SilentlyContinue
     Add-Step 90 'Open a new PowerShell or cmd window: old windows still have the old PATH and aliases'
