@@ -2376,11 +2376,34 @@ function Set-CmdMacros {
     Ok "cmd macros ($($m.Count)): $MacroFile, loaded by AutoRun"
     if ($cur -match 'clink') { Ok 'clink found in AutoRun: kept, runs after the macros' }
 }
+# AutoRun без одной команды. clink дописывает себя через "&" без пробелов
+# (clink/app/src/loader/autorun.cpp: <было>&"...\clink.bat" inject --autorun),
+# скрипт - через " & ". Вырезать только строку Part нельзя: если clink стоит
+# после неё, остаётся "&..." в начале, и cmd при каждом запуске пишет "& was
+# unexpected at this time" (у пользователя после -Uninstall, 2026-11-30).
+# Поэтому: убрать Part, сдвоенные разделители свести к одному, разделители и
+# пробелы по краям срезать. "&&" (условное "и") остаётся как есть.
+function Get-AutoRunWithout {
+    param([string] $Cur, [string] $Part)
+    $v = if ($Part) { $Cur.Replace($Part, '') } else { $Cur }
+    $v = [regex]::Replace($v, '(?>\s*&+)(?>\s*&+)+\s*', ' & ')
+    return ($v -replace '^[\s&]+', '' -replace '[\s&]+$', '')
+}
+# Разделители по краям AutoRun - после clink autorun uninstall тоже: пустое
+# значение удаляется, остальное пишется обратно без "&" по краям
+function Repair-CmdAutoRun {
+    $cur = "$((Get-ItemProperty -Path $CmdKey -Name AutoRun -ErrorAction SilentlyContinue).AutoRun)"
+    if (-not $cur) { return }
+    $fixed = Get-AutoRunWithout $cur ''
+    if ($fixed -eq $cur) { return }
+    if ($fixed) { Set-ItemProperty -Path $CmdKey -Name AutoRun -Value $fixed; Ok "cmd AutoRun: stray & removed, kept: $fixed" }
+    else { Remove-ItemProperty -Path $CmdKey -Name AutoRun -ErrorAction SilentlyContinue; Ok 'cmd AutoRun removed (nothing but separators was left)' }
+}
 function Remove-CmdMacros {
     param($State)
     if (-not $State.CmdAutoRunSet) { return }
     $cur = "$((Get-ItemProperty -Path $CmdKey -Name AutoRun -ErrorAction SilentlyContinue).AutoRun)"
-    $rest = $cur.Replace("$CmdOurs & ", '').Replace($CmdOurs, '').Trim()
+    $rest = Get-AutoRunWithout $cur $CmdOurs
     if ($rest -ne $cur.Trim()) {
         if ($rest) { Set-ItemProperty -Path $CmdKey -Name AutoRun -Value $rest; Ok "cmd AutoRun: our part removed, kept: $rest" }
         else { Remove-ItemProperty -Path $CmdKey -Name AutoRun -ErrorAction SilentlyContinue; Ok 'cmd AutoRun removed (it held only our macros)' }
@@ -2974,6 +2997,7 @@ function Remove-Clink {
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { & $bat autorun uninstall 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap }
     }
+    Repair-CmdAutoRun
     if ((Get-CmdAutoRun) -match 'clink') { Warn 'clink is still in cmd AutoRun'; Add-Step 80 'Remove clink from cmd: in cmd run  clink autorun uninstall' ; return @() }
     Ok 'removed: clink from cmd AutoRun'
     $done = $keys + @('clink autorun')
