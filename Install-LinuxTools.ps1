@@ -391,17 +391,35 @@ $ColorerEnd   = '<!-- Install-LinuxTools:end -->'
 #   Editor.LineNumbers - номера строк: в теме нет, Far рисует серым по синему
 #   Editor.Status      - верхняя строка редактора (путь, Col, Ch): в теме
 #                        акцентный синий #0078D4
+#   Panel.* с фоном     - фон панелей #2D353B вместо #1F1F1F темы (просьба
+#                        пользователя 2026-12-10). Это все ключи Panel.* с
+#                        фоном #1F1F1F в FarDark2026.farconfig; цвета групп
+#                        файлов (Highlighting.farconfig) с прозрачным фоном
+#                        берут его сами. Командная строка, диалоги и
+#                        редактор остаются #1F1F1F.
+$FarPanelBack = '#2D353B'
 $FarColorOverrides = [ordered]@{
     'Panel.Cursor'          = @{ Back = '#4B5263' }
     'Panel.Cursor.Selected' = @{ Back = '#4B5263' }
     'Editor.LineNumbers'    = @{ Back = '#275A65'; Text = '#CCCCCC' }
     'Editor.Status'         = @{ Back = '#124B55' }
+    'Panel.Text'            = @{ Back = $FarPanelBack }
+    'Panel.Text.Selected'   = @{ Back = $FarPanelBack }
+    'Panel.Text.Highlight'  = @{ Back = $FarPanelBack }
+    'Panel.Text.Info'       = @{ Back = $FarPanelBack }
+    'Panel.Title'           = @{ Back = $FarPanelBack }
+    'Panel.Title.Column'    = @{ Back = $FarPanelBack }
+    'Panel.Box'             = @{ Back = $FarPanelBack }
+    'Panel.Info.Total'      = @{ Back = $FarPanelBack }
+    'Panel.Info.Selected'   = @{ Back = $FarPanelBack }
+    'Panel.ScreensNumber'   = @{ Back = $FarPanelBack }
 }
 # Ревизия того, что скрипт делает с темой. Тема с ревизией меньше этой
 # импортируется заново один раз: 1 - цвета в порядке BGR, 2 - курсор ярче,
-# 3 - цвет номеров строк, 4 - верхняя строка редактора, 5 - курсор ещё ярче.
+# 3 - цвет номеров строк, 4 - верхняя строка редактора, 5 - курсор ещё ярче,
+# 6 - фон панелей #2D353B.
 # Тема автора обновилась - тоже заново, это $State.FarThemeKey (хэши файлов).
-$FarThemeRev = 5
+$FarThemeRev = 6
 $FarMarker = '.install-linuxtools'   # файл в папке плагина: её положил этот скрипт, в нём версия
 
 # Библиотеки Visual C++ по имени DLL. 2015-2022 скрипт ставит сам с прямой

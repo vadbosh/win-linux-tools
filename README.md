@@ -332,8 +332,9 @@ With `-WithFar` the script installs Far Manager and sets it up:
   [Phoenix-/theming-far](https://github.com/Phoenix-/theming-far). The
   theme files store colors in the wrong byte order; the script swaps them, so
   folders are blue, not orange.
-- **Brighter colors.** Panel cursor `#4B5263`, editor line numbers `#275A65`,
-  editor status line `#124B55`, current line in the editor `#3A3D41`.
+- **Brighter colors.** Panel background `#2D353B`, panel cursor `#4B5263`,
+  editor line numbers `#275A65`, editor status line `#124B55`, current line in
+  the editor `#3A3D41`.
 - **Settings.** 24-bit color (VT rendering), settings saved on exit, the
   FarColorer TrueMod style. The panels show file names whole,
   `Set-LogonBackground.ps1`, with no extension in a column of its own. In the
