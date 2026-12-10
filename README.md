@@ -334,7 +334,7 @@ With `-WithFar` the script installs Far Manager and sets it up:
   folders are blue, not orange.
 - **Brighter colors.** Panel background `#2D353B`, panel cursor `#4B5263`,
   editor line numbers `#275A65`, editor status line `#124B55`, current line in
-  the editor `#3A3D41`.
+  the editor `#4B5263`. The editor (F4) has the panel background too.
 - **Settings.** 24-bit color (VT rendering), settings saved on exit, the
   FarColorer TrueMod style. The panels show file names whole,
   `Set-LogonBackground.ps1`, with no extension in a column of its own. In the

@@ -379,8 +379,10 @@ function Get-FarThemeSource {
 function Get-FarThemeKey { param($Src) return (@(@($FarTheme.Files) + $FarTheme.Colorer.File | ForEach-Object { $Src.Sha[$_] }) -join ';') }
 # Подсветка текущей строки (крест FarColorer) - элемент def:HorzCross схемы.
 # В схеме темы #2A2A2A на фоне редактора #1F1F1F - на части мониторов не видно.
-# Цвет в .hrd - обычный #RRGGBB (порядок BGR тут не нужен).
-$ColorerCrossBack = '#3A3D41'
+# Цвет в .hrd - обычный #RRGGBB (порядок BGR тут не нужен). #3A3D41 был
+# хорош на #1F1F1F; на фоне #2D353B (с 2026-12-10) разница та же, что у темы,
+# - #4B5263, как курсор на панели.
+$ColorerCrossBack = '#4B5263'
 $ColorerBegin = '<!-- Install-LinuxTools:begin -->'
 $ColorerEnd   = '<!-- Install-LinuxTools:end -->'
 # Свои цвета поверх темы: ключ цвета Far -> Back (фон) и/или Text (текст),
@@ -395,8 +397,11 @@ $ColorerEnd   = '<!-- Install-LinuxTools:end -->'
 #                        пользователя 2026-12-10). Это все ключи Panel.* с
 #                        фоном #1F1F1F в FarDark2026.farconfig; цвета групп
 #                        файлов (Highlighting.farconfig) с прозрачным фоном
-#                        берут его сами. Командная строка, диалоги и
-#                        редактор остаются #1F1F1F.
+#                        берут его сами. Командная строка и диалоги
+#                        остаются #1F1F1F.
+#   Editor.Text        - фон редактора тот же #2D353B (просьба пользователя
+#                        2026-12-10). С FarColorer фон берётся из схемы -
+#                        def:Text в .hrd, его меняет Install-FarColorerScheme.
 $FarPanelBack = '#2D353B'
 $FarColorOverrides = [ordered]@{
     'Panel.Cursor'          = @{ Back = '#4B5263' }
@@ -413,13 +418,14 @@ $FarColorOverrides = [ordered]@{
     'Panel.Info.Total'      = @{ Back = $FarPanelBack }
     'Panel.Info.Selected'   = @{ Back = $FarPanelBack }
     'Panel.ScreensNumber'   = @{ Back = $FarPanelBack }
+    'Editor.Text'           = @{ Back = $FarPanelBack }
 }
 # Ревизия того, что скрипт делает с темой. Тема с ревизией меньше этой
 # импортируется заново один раз: 1 - цвета в порядке BGR, 2 - курсор ярче,
 # 3 - цвет номеров строк, 4 - верхняя строка редактора, 5 - курсор ещё ярче,
-# 6 - фон панелей #2D353B.
+# 6 - фон панелей #2D353B, 7 - тот же фон в редакторе (и в схеме FarColorer).
 # Тема автора обновилась - тоже заново, это $State.FarThemeKey (хэши файлов).
-$FarThemeRev = 6
+$FarThemeRev = 7
 $FarMarker = '.install-linuxtools'   # файл в папке плагина: её положил этот скрипт, в нём версия
 
 # Библиотеки Visual C++ по имени DLL. 2015-2022 скрипт ставит сам с прямой
@@ -1261,6 +1267,10 @@ function Install-FarColorerScheme {
         $crossRx = '(<assign\s+name="def:(?:Horz|Vert)Cross"[^>]*?\bback=")#[0-9A-Fa-f]{6}'
         if (-not [regex]::IsMatch($hrd, $crossRx)) { Warn "FarColorer scheme: no def:HorzCross/VertCross with back=#... in the author's $f - current line color $ColorerCrossBack not applied" }
         $hrd = [regex]::Replace($hrd, $crossRx, "`${1}$ColorerCrossBack")
+        # Фон текста в редакторе - как у панелей: back у def:Text
+        $textRx = '(<assign\s+name="def:Text"[^>]*?\bback=")#[0-9A-Fa-f]{6}'
+        if (-not [regex]::IsMatch($hrd, $textRx)) { Warn "FarColorer scheme: no def:Text with back=#... in the author's $f - editor background $FarPanelBack not applied" }
+        $hrd = [regex]::Replace($hrd, $textRx, "`${1}$FarPanelBack")
         [IO.File]::WriteAllText($c.Hrd, $hrd)
         $name = $FarTheme.Colorer.Scheme
         $text = Remove-ColorerBlock ([IO.File]::ReadAllText($c.Catalog))
