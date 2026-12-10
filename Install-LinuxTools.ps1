@@ -1489,9 +1489,97 @@ function Enable-FarColorerScheme {
     }
     Save-State $State
 }
+# Режимы панелей Far: имя файла целиком, без расширения в отдельном столбике
+# ("Set-LogonBackground.ps1", а не "Set-LogonBackground   ps1") - просьба
+# пользователя 2026-12-10. Это флаг PVS_ALIGNEXTENSIONS = 2 (far/panel.hpp) в
+# Flags каждого режима; F9 > Options > File panel modes > [ ] Align file
+# extensions. Режимы лежат отдельно от generalconfig: farconfig/panelmodes/
+# hierarchicalconfig/key name="0".."9"/value Flags (far/config.cpp,
+# ReadPanelModes; far/configdb.cpp - -import дописывает ключи, а не заменяет
+# раздел). Нет ключа - у режима флаги по умолчанию (ResetViewModes):
+# 0 Alternative full, 1 Brief, 3 Full, 6 Descriptions, 8 File owners, 9 File
+# links - 2; 5 Detailed, 7 Long descriptions - 3; 2 Medium, 4 Wide - 0. Режим
+# с флагами не по умолчанию пользователь менял сам - его скрипт не трогает.
+$FarPanelModeDefaults = @(2, 2, 0, 2, 0, 3, 2, 3, 2, 2)
+$PvsAlignExtensions = 2
+function Get-PanelModeFlags {
+    param($Doc)
+    $out = @{}
+    for ($i = 0; $i -lt $FarPanelModeDefaults.Count; $i++) {
+        $k = $Doc.DocumentElement.SelectSingleNode("panelmodes/hierarchicalconfig/key[@name='$i']")
+        if (-not $k) { continue }
+        $v = $k.SelectSingleNode("value[@name='Flags']")
+        $out["$i"] = if ($v) { [Convert]::ToInt64($v.value, 16) } else { [int64]0 }
+    }
+    return $out
+}
+function Set-PanelModeFlags {
+    param($Far, $Doc, [hashtable] $Flags)
+    $root = $Doc.DocumentElement
+    foreach ($c in @($root.ChildNodes)) { [void]$root.RemoveChild($c) }
+    $pm = $Doc.CreateElement('panelmodes'); $hc = $Doc.CreateElement('hierarchicalconfig')
+    foreach ($i in $Flags.Keys) {
+        $k = $Doc.CreateElement('key'); $k.SetAttribute('name', $i)
+        $v = $Doc.CreateElement('value')
+        $v.SetAttribute('name', 'Flags'); $v.SetAttribute('type', 'qword'); $v.SetAttribute('value', ('{0:x16}' -f [int64]$Flags[$i]))
+        [void]$k.AppendChild($v); [void]$hc.AppendChild($k)
+    }
+    [void]$pm.AppendChild($hc); [void]$root.AppendChild($pm)
+    $file = Join-Path $env:TEMP "ilt-far-modes-$([guid]::NewGuid().ToString('N')).farconfig"
+    try {
+        $Doc.Save($file)
+        if ((Invoke-Far $Far.Exe @('-import', "`"$file`"")) -ne 0) { return $false }
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    $after = Get-FarExport $Far
+    if (-not $after) { return $false }
+    $got = Get-PanelModeFlags $after
+    foreach ($i in $Flags.Keys) { if ($got[$i] -ne [int64]$Flags[$i]) { return $false } }
+    return $true
+}
+function Disable-FarAlignExtensions {
+    param($Far, $State)
+    if ($State.PSObject.Properties['FarPanelModesBefore'] -and $null -ne $State.FarPanelModesBefore) { Ok 'Far panel modes: full file names - already handled'; return }
+    $manual = 'Far: full file names in the panels: F9 > Options > File panel modes > each mode > [ ] Align file extensions, then Shift+F9'
+    $doc = Get-FarExport $Far
+    if (-not $doc) { Add-Step 50 $manual; return }
+    $cur = Get-PanelModeFlags $doc
+    $before = [ordered]@{}; $want = @{}
+    for ($i = 0; $i -lt $FarPanelModeDefaults.Count; $i++) {
+        $f = if ($cur.ContainsKey("$i")) { $cur["$i"] } else { [int64]$FarPanelModeDefaults[$i] }
+        if ($f -ne $FarPanelModeDefaults[$i]) { continue }      # свой режим пользователя
+        if (-not ($f -band $PvsAlignExtensions)) { continue }
+        $before["$i"] = $f; $want["$i"] = $f -band -bnot [int64]$PvsAlignExtensions
+    }
+    if ($want.Count -and -not (Set-PanelModeFlags $Far $doc $want)) { Add-Step 50 $manual; return }
+    $State | Add-Member -NotePropertyName FarPanelModesBefore -NotePropertyValue ([pscustomobject]$before) -Force; Save-State $State
+    if ($want.Count) { Ok "Far panel modes: full file names, extensions not aligned ($($want.Count) modes)"; $script:FarDone += 'panel modes' }
+    else { Ok 'Far panel modes: full file names - already so' }
+}
+function Restore-FarAlignExtensions {
+    param($Far, $State)
+    if (-not $State.PSObject.Properties['FarPanelModesBefore'] -or $null -eq $State.FarPanelModesBefore) { return $null }
+    $before = @{}
+    foreach ($p in $State.FarPanelModesBefore.PSObject.Properties) { $before[$p.Name] = [int64]$p.Value }
+    $State.PSObject.Properties.Remove('FarPanelModesBefore'); Save-State $State
+    if (-not $before.Count) { return $null }
+    $doc = Get-FarExport $Far
+    if (-not $doc) { Warn 'Far panel modes: could not read them, not set back'; return $null }
+    $cur = Get-PanelModeFlags $doc
+    $back = @{}
+    # Вернуть только режимы, которые остались такими, какими их сделал скрипт
+    foreach ($i in $before.Keys) {
+        $f = if ($cur.ContainsKey($i)) { $cur[$i] } else { [int64]$FarPanelModeDefaults[[int]$i] }
+        if ($f -eq ($before[$i] -band -bnot [int64]$PvsAlignExtensions)) { $back[$i] = $before[$i] }
+    }
+    if (-not $back.Count) { return $null }
+    if (Set-PanelModeFlags $Far $doc $back) { Ok 'Far panel modes: extensions aligned again'; return 'Far panel modes' }
+    Warn 'Far panel modes: could not set them back'
+    return $null
+}
 function Enable-FarVt {
     param($Far, $State)
     foreach ($id in $FarSettings.Keys) { Enable-FarSetting $Far $State $id }
+    Disable-FarAlignExtensions $Far $State
 }
 function Install-FarExtras {
     param($State)
@@ -1802,6 +1890,7 @@ function Remove-FarExtras {
     }
     # VT и автосохранение: вернуть значения, которые были до скрипта
     foreach ($id in $FarSettings.Keys) { $r = Restore-FarSetting $far $State $id; if ($r) { $done += $r } }
+    $r = Restore-FarAlignExtensions $far $State; if ($r) { $done += $r }
     return $done
 }
 

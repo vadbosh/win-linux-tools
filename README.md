@@ -335,8 +335,10 @@ With `-WithFar` the script installs Far Manager and sets it up:
 - **Brighter colors.** Panel cursor `#4B5263`, editor line numbers `#275A65`,
   editor status line `#124B55`, current line in the editor `#3A3D41`.
 - **Settings.** 24-bit color (VT rendering), settings saved on exit, the
-  FarColorer TrueMod style. In the editor (F4): line numbers, scroll bar, auto
-  indent, Tab as spaces, cursor stops at the end of a line. The drive menu
+  FarColorer TrueMod style. The panels show file names whole,
+  `Set-LogonBackground.ps1`, with no extension in a column of its own. In the
+  editor (F4): line numbers, scroll bar, auto indent, Tab as spaces, cursor
+  stops at the end of a line. The drive menu
   (Alt+F1, Alt+F2) shows the volume label next to the letter; Ctrl+3 there
   switches it to the Explorer name or hides it. The command line prompt
   starts with the label of the current disk in bright yellow:
