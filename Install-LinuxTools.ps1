@@ -18,6 +18,7 @@
       jq                              jq                    github.com/jqlang/jq
       rg                              ripgrep               github.com/BurntSushi/ripgrep
       fd                              fd                    github.com/sharkdp/fd
+      edamame  (Markdown editor)      edamame (own manifest) github.com/mijowi/edamame; Windows Terminal
       ugrep ug                        ugrep                 github.com/Genivia/ugrep
       bat  (cat with highlighting)    bat                   github.com/sharkdp/bat
       eza  exa  (ls; ll = eza -la ...) eza                  github.com/eza-community/eza
@@ -36,6 +37,7 @@
       which                           which                 GnuWin32 which
       dig host                        bind                  ISC BIND 9.16 (the last one for Windows)
       doggo (DoH, DoT)                doggo                 github.com/mr-karan/doggo
+      rustscan  (fast port scan)      rustscan              github.com/bee-san/RustScan
       trip  (= mtr)                   trippy                github.com/fujiapple852/trippy
       whois                           whois (own manifest)  github.com/likexian/whois
       nmap ncat (= nc) (-WithNmap)    nmap                  nmap.org; needs the Npcap driver
@@ -214,9 +216,9 @@ Only these rules, without this script:  tools\Enable-TripFirewall.ps1
 
 Tools: ls cat head tail wc cut sort uniq tr tee du... (uutils-coreutils),
 find xargs, grep, awk, sed, less, jq, which, rg (ripgrep), ugrep (ug), fd,
-lsd, eza (exa), bat, dust, gdu, duf, btm (bottom), procs, gsudo, dig host,
-doggo, trip, xh, curl, wget, whois. Windows' own curl.exe stays; with
--LinuxFirst the name curl opens the new one.
+lsd, eza (exa), bat, edamame, dust, gdu, duf, btm (bottom), procs, gsudo, dig
+host, doggo, rustscan, trip, xh, curl, wget, whois. Windows' own curl.exe
+stays; with -LinuxFirst the name curl opens the new one.
 Add-ons: -WithNmap - nmap ncat; -WithFar - Far Manager with the NetBox and
 IntChecker2 plugins, the dark FarDark-2026 theme and its editor colors (the
 script also turns on VT rendering and the FarColorer TrueMod style).
@@ -262,7 +264,6 @@ if ($Help -or $Rest) {
 
 $Home2     = Join-Path $env:LOCALAPPDATA 'Install-LinuxTools'
 $StateFile = Join-Path $Home2 'state.json'
-$WhoisJson = Join-Path $Home2 'whois.json'
 $MacroFile = Join-Path $Home2 'cmd-macros.txt'
 # Журнал времени команд PowerShell (-LinuxFirst) - рядом с историей PSReadLine
 $TimesName = 'Install-LinuxTools-times.txt'
@@ -295,13 +296,13 @@ $Checks = [ordered]@{
     ugrep = '--version'; bat = '--version'; eza = '--version'; dust = '--version'; gdu = '--version'; duf = '--version'
     btm = '--version'; procs = '--version'; xh = '--version'; sudo = '--version'
     curl = '--version'; wget = '--version'
-    jq = '--version'; which = '--version'; dig = '-v'; doggo = '--version'; trip = '--version'; whois = '--version'
+    jq = '--version'; which = '--version'; dig = '-v'; doggo = '--version'; rustscan = '--version'; edamame = '--version'; trip = '--version'; whois = '--version'
     nmap = '--version'; ncat = '--version'; mtr = '--version'; nc = '--version'
 }
 $ToolPkg = @{
     ls = 'uutils-coreutils'; cat = 'uutils-coreutils'; wc = 'uutils-coreutils'; sort = 'uutils-coreutils'
     find = 'uutils-findutils'; xargs = 'uutils-findutils'; grep = 'grep'; awk = 'gawk'; sed = 'sed'
-    less = 'less'; jq = 'jq'; which = 'which'; dig = 'bind'; doggo = 'doggo'; trip = 'trippy'; whois = 'whois'
+    less = 'less'; jq = 'jq'; which = 'which'; dig = 'bind'; doggo = 'doggo'; rustscan = 'rustscan'; edamame = 'edamame'; trip = 'trippy'; whois = 'whois'
     rg = 'ripgrep'; fd = 'fd'; lsd = 'lsd'; ll = 'eza'; far = 'far'
     ugrep = 'ugrep'; bat = 'bat'; eza = 'eza'; dust = 'dust'; gdu = 'gdu'; duf = 'duf'
     btm = 'bottom'; procs = 'procs'; xh = 'xh'; sudo = 'gsudo'   # gsudo даёт ярлык Scoop с именем sudo
@@ -332,7 +333,7 @@ $NoColorShims = [ordered]@{ ls = 'uutils-coreutils'; dir = 'uutils-coreutils'; v
 # настройками). Командная строка Far: far [ключи] [путь_активной [путь_пассивной]]
 $AllPkgs = @('uutils-coreutils', 'uutils-findutils', 'grep', 'gawk', 'sed', 'less', 'jq', 'which', 'ripgrep', 'fd', 'lsd',
              'ugrep', 'bat', 'eza', 'dust', 'gdu', 'duf', 'bottom', 'procs', 'gsudo',
-             'far', 'bind', 'doggo', 'trippy', 'xh', 'curl', 'wget', 'whois', 'nmap', 'clink', 'fzf', 'oh-my-posh')
+             'far', 'bind', 'doggo', 'rustscan', 'edamame', 'trippy', 'xh', 'curl', 'wget', 'whois', 'nmap', 'clink', 'fzf', 'oh-my-posh')
 
 # Far Manager: плагины с GitHub - последний релиз, файл x64, SHA-256 из поля
 # digest в GitHub API. ArcLite и FarColorer уже входят в сам Far.
@@ -1945,24 +1946,51 @@ function Get-InstalledList {
     return $out
 }
 
-# whois: в Scoop его нет - свой манифест на github.com/likexian/whois. Хеш -
-# из .sha256, опубликованного рядом с архивом. Манифест лежит постоянно:
-# scoop update whois читает его заново.
-function Write-WhoisManifest {
-    param([string] $Version, [string] $Hash)
-    if (-not (Test-Path $Home2)) { New-Item -ItemType Directory -Force -Path $Home2 | Out-Null }
-    [ordered]@{
-        version = $Version; description = 'Go whois client (likexian/whois)'
-        homepage = 'https://github.com/likexian/whois'; license = 'Apache-2.0'
-        url = "https://github.com/likexian/whois/releases/download/v$Version/whois-windows-amd64.zip"
-        hash = $Hash; extract_dir = 'whois'; bin = 'whois.exe'
-    } | ConvertTo-Json | Set-Content -LiteralPath $WhoisJson -Encoding ASCII
+# Пакеты, которых в Scoop нет: свой манифест на релиз GitHub. Хеш - из
+# .sha256, опубликованного рядом с архивом. Манифест лежит в $Home2 постоянно:
+# -Update берёт последний релиз, переписывает манифест, scoop update ставит
+# новую версию. Pin - версия и хеш на случай, когда GitHub не ответил при
+# первой установке (проверены вручную: архив совпал с опубликованным .sha256).
+# whois (2026-10-29); edamame - редактор Markdown, просьба пользователя
+# 2026-12-21, Windows у автора "по возможности", нужен Windows Terminal.
+$OwnPkgs = [ordered]@{
+    whois   = @{ Repo = 'likexian/whois'; Asset = 'whois-windows-amd64.zip'; ExtractDir = 'whois'; Bin = 'whois.exe'
+                 Desc = 'Go whois client (likexian/whois)'
+                 Pin = @('1.15.7', 'd310306fe99f2cf742fcbd7f4645de7827656597daee929e0e3ee9e3eda817bb') }
+    edamame = @{ Repo = 'mijowi/edamame'; Asset = 'edamame-x86_64-pc-windows-msvc.zip'; ExtractDir = $null; Bin = 'edamame.exe'
+                 Desc = 'Terminal Markdown editor (mijowi/edamame)'
+                 Pin = @('0.1.9', '1b089cd790cb212dd45a70327f7e9b6026b8145d3064ae436be1dcf49bb3ca13') }
 }
-function Get-WhoisLatest {
-    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/likexian/whois/releases/latest' -TimeoutSec 20
-    $sumUrl = ($rel.assets | Where-Object { $_.name -eq 'whois-windows-amd64.zip.sha256' }).browser_download_url
+function Get-OwnManifestPath { param([string] $Name) return (Join-Path $Home2 "$Name.json") }
+function Write-OwnManifest {
+    param([string] $Name, [string] $Version, [string] $Hash)
+    $p = $OwnPkgs[$Name]
+    if (-not (Test-Path $Home2)) { New-Item -ItemType Directory -Force -Path $Home2 | Out-Null }
+    $m = [ordered]@{
+        version = $Version; description = $p.Desc
+        homepage = "https://github.com/$($p.Repo)"; license = 'Apache-2.0'
+        url = "https://github.com/$($p.Repo)/releases/download/v$Version/$($p.Asset)"
+        hash = $Hash
+    }
+    if ($p.ExtractDir) { $m.extract_dir = $p.ExtractDir }
+    $m.bin = $p.Bin
+    $m | ConvertTo-Json | Set-Content -LiteralPath (Get-OwnManifestPath $Name) -Encoding ASCII
+}
+function Get-OwnLatest {
+    param([string] $Name)
+    $p = $OwnPkgs[$Name]
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($p.Repo)/releases/latest" -TimeoutSec 20
+    $sumUrl = ($rel.assets | Where-Object { $_.name -eq "$($p.Asset).sha256" }).browser_download_url
+    if (-not $sumUrl) { throw "no $($p.Asset).sha256 in release $($rel.tag_name)" }
     $hash = ((Invoke-RestMethod -Uri $sumUrl -TimeoutSec 20) -split '\s+')[0].Trim()
-    return [PSCustomObject]@{ Version = $rel.tag_name.TrimStart('v'); Hash = $hash }
+    if ($hash -notmatch '^[0-9a-fA-F]{64}$') { throw "bad SHA-256 in $($p.Asset).sha256" }
+    return [PSCustomObject]@{ Version = $rel.tag_name.TrimStart('v'); Hash = $hash.ToLower() }
+}
+function Install-OwnPackage {
+    param([string] $Name, $State)
+    $json = Get-OwnManifestPath $Name
+    if (-not (Test-Path -LiteralPath $json)) { Write-OwnManifest $Name $OwnPkgs[$Name].Pin[0] $OwnPkgs[$Name].Pin[1] }
+    Install-ScoopPackage $Name $json $State
 }
 
 # --- Nerd Font и Windows Terminal (просьба пользователя 2026-11-07) ------------
@@ -3167,17 +3195,14 @@ function Install-AllPackages {
                      'ugrep', 'bat', 'eza', 'dust', 'gdu', 'duf', 'bottom', 'procs', 'gsudo')) {
         Install-ScoopPackage $p $null $State
     }
+    Install-OwnPackage 'edamame' $State
     if ($AddFar -or $have -contains 'far') { Install-ScoopPackage 'far' $null $State; Install-FarExtras $State }
     else { Write-Host '  --   far not installed (add it with -WithFar)' }
 
     Say "${N3}Network tools"
-    foreach ($p in @('bind', 'doggo', 'trippy', 'xh', 'curl', 'wget')) { Install-ScoopPackage $p $null $State }
+    foreach ($p in @('bind', 'doggo', 'rustscan', 'trippy', 'xh', 'curl', 'wget')) { Install-ScoopPackage $p $null $State }
     Install-TripFirewall $State
-    if (-not (Test-Path -LiteralPath $WhoisJson)) {
-        # Проверено 2026-10-29: архив совпал с опубликованным .sha256
-        Write-WhoisManifest '1.15.7' 'd310306fe99f2cf742fcbd7f4645de7827656597daee929e0e3ee9e3eda817bb'
-    }
-    Install-ScoopPackage 'whois' $WhoisJson $State
+    Install-OwnPackage 'whois' $State
     if ($AddNmap -or $have -contains 'nmap') {
         Install-ScoopPackage 'nmap' $null $State
         if ((Get-ScoopInstalled) -contains 'nmap') { Install-Npcap $State }
@@ -3360,12 +3385,13 @@ if ($Update) {
     Say 'Update'
     Assert-Git $st
     scoop update 6>$null | Out-Null; Ok 'Scoop and its package lists'
-    if (@($st.Packages) -contains 'whois') {
+    foreach ($n in $OwnPkgs.Keys) {
+        if (@($st.Packages) -notcontains $n) { continue }
         try {
-            $w = Get-WhoisLatest
-            Write-WhoisManifest $w.Version $w.Hash
-            Ok "whois manifest: $($w.Version)"
-        } catch { Warn "whois: could not check the latest release - $($_.Exception.Message)" }
+            $w = Get-OwnLatest $n
+            Write-OwnManifest $n $w.Version $w.Hash
+            Ok "$n manifest: $($w.Version)"
+        } catch { Warn "${n}: could not check the latest release - $($_.Exception.Message)" }
     }
     foreach ($p in @($st.Packages)) {
         # Запущенный Far Scoop не обновит: файлы заняты

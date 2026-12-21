@@ -201,6 +201,7 @@ If running scripts is blocked, or you are in cmd, start each command with
 | `lsd` | `ls` with colors and readable columns |
 | `eza`, `ll` | Another modern `ls`: tree view (`--tree`), git status of files; `ll` is the long listing |
 | `bat` | `cat` with syntax highlighting and line numbers |
+| `edamame` | Markdown editor in the terminal: the text stays formatted, only the current line shows its source; tables, images, Mermaid. Use it in Windows Terminal. Not in Scoop: the script keeps its own manifest and `-Update` takes the latest GitHub release |
 | `dust` | Which folders take the space, as a bar chart |
 | `gdu` | Disk usage you can browse and clean up interactively, like ncdu; the script sets its colors and a percentage next to the size bar |
 | `duf` | Free space on every disk, as a table (`df`) |
@@ -209,6 +210,7 @@ If running scripts is blocked, or you are in cmd, start each command with
 | `sudo` (gsudo) | Run one command as administrator in the same window |
 | `dig`, `host` | DNS queries |
 | `doggo` | DNS queries over DoH and DoT too, for a DNS server that takes no plain queries: `doggo google.com @https://base.dns.mullvad.net/dns-query` |
+| `rustscan` | Fast port scan; with `-WithNmap` it hands the open ports to nmap |
 | `trip`, `mtr` | traceroute and ping in one live screen |
 | `whois` | Who owns a domain or an IP address |
 | `xh` | HTTP requests with readable output, like HTTPie |
