@@ -2733,6 +2733,26 @@ function Set-GduConfig {
     if (-not $State.GduConfig) { $State | Add-Member -NotePropertyName GduConfig -NotePropertyValue $true -Force; Save-State $State }
     Ok "gdu colors: $GduConfigFile"
 }
+# rustscan: по умолчанию после скана сам запускает nmap (--scripts default), если
+# nmap есть. Пользователю нужен только скан (2026-12-21) - scripts = "None" в
+# %USERPROFILE%\.rustscan.toml. Значение из файла rustscan ставит ПОВЕРХ
+# командной строки (src/input.rs, merge_required), поэтому --scripts default
+# его не перебьёт; nmap - ключом -n (--no-config: без этого файла). Через
+# ярлык Scoop нельзя: ключ, повторённый в ярлыке и в команде, rustscan
+# отвергает. Свой файл не трогать.
+$RustscanConfigFile = Join-Path $env:USERPROFILE '.rustscan.toml'
+$RustscanConfigText = @'
+# Install-LinuxTools: port scan only, no nmap afterwards.
+# rustscan -n ... ignores this file and runs nmap on the open ports.
+scripts = "None"
+'@
+function Set-RustscanConfig {
+    param($State)
+    if ((Test-Path -LiteralPath $RustscanConfigFile) -and -not $State.RustscanConfig) { Ok "rustscan config - your own file is there, left alone: $RustscanConfigFile"; return }
+    [IO.File]::WriteAllText($RustscanConfigFile, $RustscanConfigText.Replace("`r`n", "`n"))     # без BOM
+    if (-not $State.RustscanConfig) { $State | Add-Member -NotePropertyName RustscanConfig -NotePropertyValue $true -Force; Save-State $State }
+    Ok "rustscan: port scan only, no nmap (rustscan -n runs nmap): $RustscanConfigFile"
+}
 function Set-LsdConfig {
     param($State)
     $own = @((Join-Path $env:USERPROFILE '.config\lsd\config.yaml'), $LsdConfigFile) | Where-Object { Test-Path -LiteralPath $_ }
@@ -2761,6 +2781,7 @@ function Set-LsColors {
     if ((Get-ScoopInstalled) -contains 'less') { Set-UserEnvColors $State 'LESS' '-FRX -Da' }
     if ((Get-ScoopInstalled) -contains 'lsd') { Set-LsdConfig $State }
     if ((Get-ScoopInstalled) -contains 'gdu') { Set-GduConfig $State }
+    if ((Get-ScoopInstalled) -contains 'rustscan') { Set-RustscanConfig $State }
 }
 function Remove-LsColors {
     param($State)
@@ -2774,6 +2795,10 @@ function Remove-LsColors {
     if ($State.GduConfig -and (Test-Path -LiteralPath $GduConfigFile)) {
         Remove-Item -LiteralPath $GduConfigFile -Force -ErrorAction SilentlyContinue
         Ok "removed: $GduConfigFile"; $done += 'gdu config'
+    }
+    if ($State.RustscanConfig -and (Test-Path -LiteralPath $RustscanConfigFile)) {
+        Remove-Item -LiteralPath $RustscanConfigFile -Force -ErrorAction SilentlyContinue
+        Ok "removed: $RustscanConfigFile"; $done += 'rustscan config'
     }
     if ($State.LsdConfig -and (Test-Path -LiteralPath $LsdConfigFile)) {
         Remove-Item -LiteralPath $LsdConfigFile -Force -ErrorAction SilentlyContinue
